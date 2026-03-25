@@ -1,0 +1,287 @@
+# 203-
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>효자동 203호</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+body { margin:0; overflow:hidden; background:black; color:white; font-family:sans-serif;}
+#ui { position:fixed; top:10px; left:10px; z-index:10;}
+button { padding:10px; margin:5px;}
+#textBox {
+ position:fixed; bottom:0; width:100%;
+ background:rgba(0,0,0,0.85);
+ padding:15px; display:none;
+}
+#kakao {
+ position:fixed; right:10px; bottom:80px;
+ width:260px; height:300px;
+ background:#1e1e1e;
+ border-radius:15px;
+ padding:10px;
+ overflow-y:auto;
+ display:none;
+}
+.msg { margin:6px 0; }
+.me { text-align:right; color:#ffeb3b;}
+.other { text-align:left; color:#9ad;}
+.read { font-size:10px; opacity:0.6;}
+#timer { position:fixed; top:10px; right:10px;}
+.flash { animation:flash 0.1s infinite;}
+@keyframes flash {
+0%{background:black;}
+50%{background:white;}
+100%{background:black;}
+}
+.puzzle {
+ position:fixed; top:50%; left:50%;
+ transform:translate(-50%,-50%);
+ background:#222; padding:20px; display:none;
+}
+.tile {
+ width:60px; height:60px; border:1px solid #555;
+ display:inline-block; cursor:pointer;
+}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+<button onclick="startGame()">게임 시작</button>
+<button onclick="useHint()">힌트</button>
+</div>
+
+<div id="timer">30:00</div>
+<div id="textBox"></div>
+<div id="kakao"></div>
+
+<div id="puzzle" class="puzzle"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.152.2/build/three.min.js"></script>
+
+<script>
+// =========================
+// 기본
+// =========================
+let scene, camera, renderer;
+let currentRoom="room203";
+let time=1800;
+let hints=3;
+let solved=0;
+let turned=false;
+
+// =========================
+// 진동
+// =========================
+function vibrate(ms=200){
+ if(navigator.vibrate) navigator.vibrate(ms);
+}
+
+// =========================
+// 3D
+// =========================
+function init3D(){
+ scene=new THREE.Scene();
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,0.1,1000);
+ renderer=new THREE.WebGLRenderer();
+ renderer.setSize(innerWidth,innerHeight);
+ document.body.appendChild(renderer.domElement);
+
+ let light=new THREE.PointLight(0xffffff,1);
+ light.position.set(0,2,2);
+ scene.add(light);
+
+ camera.position.z=3;
+
+ document.body.addEventListener("click", ()=>{
+  camera.rotation.y += 0.5;
+  if(!turned){
+   turned=true;
+   spawnGhost();
+  }
+ });
+
+ animate();
+}
+
+// =========================
+// 귀신 등장
+// =========================
+function spawnGhost(){
+ let geo=new THREE.SphereGeometry(0.5);
+ let mat=new THREE.MeshBasicMaterial({color:0xff0000});
+ let ghost=new THREE.Mesh(geo,mat);
+ ghost.position.z=-1;
+ scene.add(ghost);
+
+ document.body.classList.add("flash");
+ vibrate(500);
+
+ setTimeout(()=>{
+  document.body.classList.remove("flash");
+ },500);
+}
+
+// =========================
+// 카톡
+// =========================
+function kakao(text){
+ let box=document.getElementById("kakao");
+ box.style.display="block";
+
+ let msg=document.createElement("div");
+ msg.className="msg other";
+ msg.innerText="서민교: ...";
+ box.appendChild(msg);
+
+ let i=0;
+ let t=setInterval(()=>{
+  msg.innerText="서민교: "+text.slice(0,i);
+  vibrate(10);
+  i++;
+  if(i>text.length){
+   clearInterval(t);
+   let read=document.createElement("div");
+   read.className="read";
+   read.innerText="읽음";
+   msg.appendChild(read);
+  }
+ },40);
+}
+
+// =========================
+// 텍스트
+// =========================
+function showText(t){
+ let box=document.getElementById("textBox");
+ box.style.display="block";
+ box.innerText=t;
+ vibrate(100);
+ setTimeout(()=>box.style.display="none",3000);
+}
+
+// =========================
+// 사진 퍼즐
+// =========================
+function photoPuzzle(){
+ let p=document.getElementById("puzzle");
+ p.style.display="block";
+ p.innerHTML="";
+
+ let order=[1,2,3,4];
+ order.sort(()=>Math.random()-0.5);
+
+ order.forEach(n=>{
+  let tile=document.createElement("div");
+  tile.className="tile";
+  tile.innerText=n;
+  tile.onclick=()=>{
+   tile.style.background="green";
+   solved++;
+   if(solved>=4){
+    p.style.display="none";
+    showText("사진이 맞춰졌다… 문이 열린다");
+   }
+  };
+  p.appendChild(tile);
+ });
+}
+
+// =========================
+// 자물쇠 퍼즐
+// =========================
+function lockPuzzle(){
+ let answer=prompt("자물쇠 (문자 입력):");
+ if(answer==="민교"){
+  showText("철컥");
+  solved++;
+ } else {
+  showText("틀렸다");
+ }
+}
+
+// =========================
+// 힌트
+// =========================
+function useHint(){
+ if(hints<=0) return;
+ hints--;
+ showText("힌트: 그는 아직 방 안에 있다");
+}
+
+// =========================
+// 엔딩
+// =========================
+function ending(){
+ if(solved>=8){
+ alert("GOOD ENDING\n탈출했다… 하지만 카톡이 울린다");
+ }
+ else if(turned){
+ alert("BAD ENDING\n뒤를 본 순간… 넌 이미 교체되었다");
+ }
+ else{
+ alert("HIDDEN ENDING\n서민교는 처음부터 너였다");
+ }
+ location.reload();
+}
+
+// =========================
+// 타이머
+// =========================
+setInterval(()=>{
+ time--;
+ let m=Math.floor(time/60);
+ let s=time%60;
+ document.getElementById("timer").innerText=m+":"+("0"+s).slice(-2);
+
+ if(time<=0){
+  alert("시간 종료\n문이 열린다… 하지만 밖이 아니다");
+  ending();
+ }
+},1000);
+
+// =========================
+// 시작 스토리
+// =========================
+function startGame(){
+ alert(`
+[효자동 203호]
+
+서민교는 3일 전 실종됐다.
+
+마지막 메시지:
+"203호 오지마"
+
+하지만 너는 왔다.
+
+문이 잠겼다.
+
+그리고 카톡이 온다.
+`);
+
+ init3D();
+
+ setTimeout(()=>kakao("왜 왔어"),2000);
+ setTimeout(()=>kakao("여기 나오면 안 돼"),5000);
+ setTimeout(()=>photoPuzzle(),7000);
+ setTimeout(()=>lockPuzzle(),12000);
+
+ setTimeout(()=>{
+  showText("문이 열린다…");
+  ending();
+ },20000);
+}
+
+// =========================
+// 렌더
+// =========================
+function animate(){
+ requestAnimationFrame(animate);
+ renderer.render(scene,camera);
+}
+</script>
+
+</body>
+</html>
